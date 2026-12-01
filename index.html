@@ -85,6 +85,7 @@
 
     // Simple orbit-like controls without external file
     let isDragging = false;
+    let didDrag = false;
     let prevMouse = { x: 0, y: 0 };
     let spherical = new THREE.Spherical(8, Math.PI / 3.2, 0);
     const target = new THREE.Vector3(0, 0.9, 0);
@@ -96,13 +97,19 @@
     updateCamera();
 
     renderer.domElement.addEventListener('pointerdown', (e) => {
-      if (e.button === 0) { isDragging = true; prevMouse.x = e.clientX; prevMouse.y = e.clientY; }
+      if (e.button === 0) { 
+        isDragging = true; 
+        didDrag = false;
+        prevMouse.x = e.clientX; 
+        prevMouse.y = e.clientY; 
+      }
     });
     window.addEventListener('pointerup', () => { isDragging = false; });
     window.addEventListener('pointermove', (e) => {
       if (!isDragging) return;
       const dx = e.clientX - prevMouse.x;
       const dy = e.clientY - prevMouse.y;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) didDrag = true;
       spherical.theta -= dx * 0.005;
       spherical.phi = Math.max(0.3, Math.min(Math.PI / 2.1, spherical.phi + dy * 0.005));
       prevMouse.x = e.clientX;
@@ -147,6 +154,11 @@
     }
 
     function addObject(mesh, meta) {
+      // Clone material so each object has its own
+      if (mesh.material && !mesh.material.userData.cloned) {
+        mesh.material = mesh.material.clone();
+        mesh.material.userData.cloned = true;
+      }
       scene.add(mesh);
       objects.push({ mesh, ...meta, originalColor: mesh.material.color.getHex() });
       return mesh;
@@ -339,8 +351,8 @@
     }
 
     function onPointerDown(event) {
-      // Ignore if dragging camera
-      if (isDragging) return;
+      // Only treat as click if mouse didn't move (not a drag)
+      if (didDrag) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -348,7 +360,14 @@
       const intersects = raycaster.intersectObjects(objects.map(o => o.mesh), false);
       if (intersects.length > 0) {
         const hit = objects.find(o => o.mesh === intersects[0].object);
-        if (hit) applyColor(hit, currentColor);
+        if (hit && hit.colorable) {
+          applyColor(hit, currentColor);
+          setStatus('Окрашено: ' + (hit.type || 'объект'));
+        } else if (hit) {
+          setStatus('Этот объект не красит');
+        }
+      } else {
+        setStatus('Клик мимо объектов');
       }
     }
 
