@@ -22,7 +22,7 @@
     #info {
       position: absolute; top: 14px; left: 14px; color: #eee;
       background: rgba(10,10,15,0.75); padding: 12px 16px; border-radius: 14px;
-      font-size: 13.5px; max-width: 300px; z-index: 10; line-height: 1.4;
+      font-size: 13.5px; max-width: 320px; z-index: 10; line-height: 1.4;
       border: 1px solid rgba(255,255,255,0.08);
     }
     #sceneSwitch {
@@ -34,16 +34,17 @@
     #status {
       position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%);
       color: #ddd; font-size: 13px; z-index: 10; background: rgba(0,0,0,0.5);
-      padding: 6px 12px; border-radius: 8px;
+      padding: 6px 12px; border-radius: 8px; max-width: 90%; text-align: center;
     }
   </style>
 </head>
 <body>
   <div id="info">
-    <strong>Оживи мир</strong> · Шаг 1<br>
-    Кликни по <b>источнику цвета</b> (подсвечен).<br>
-    Цвет сам распространится по связям.<br>
-    <span class="hint">Не крась вручную — запускай поток</span>
+    <strong>Оживи мир</strong> · Шаг 1.2<br>
+    Кликни по <b>источнику</b>.<br>
+    Цвет идёт по связям.<br>
+    Красная дверь — блокировка.<br>
+    <span class="hint">Сначала открой дверь (клик по ней), потом запускай цвет</span>
   </div>
   <div id="sceneSwitch">
     <button id="scene1" class="active">Дом</button>
@@ -75,11 +76,10 @@
     renderer.toneMappingExposure = 1.15;
     document.body.appendChild(renderer.domElement);
 
-    // Camera controls
     let isDragging = false;
     let didDrag = false;
     let prevMouse = { x: 0, y: 0 };
-    let spherical = new THREE.Spherical(8, Math.PI / 3.2, 0);
+    let spherical = new THREE.Spherical(8.5, Math.PI / 3.1, 0.2);
     const target = new THREE.Vector3(0, 0.9, 0);
 
     function updateCamera() {
@@ -108,7 +108,6 @@
       updateCamera();
     }, { passive: true });
 
-    // Lights
     const ambient = new THREE.AmbientLight(0xa0a0c0, 0.7);
     scene.add(ambient);
     const hemi = new THREE.HemisphereLight(0xd0e0f0, 0x5a5a6a, 0.55);
@@ -147,12 +146,11 @@
         mesh.material.userData.cloned = true;
       }
       scene.add(mesh);
-      const obj = { mesh, ...meta, colored: false, color: null };
+      const obj = { mesh, blocked: false, colored: false, color: null, ...meta };
       objects.push(obj);
       return obj;
     }
 
-    // Propagation: flood fill through connections
     function propagate(startObj) {
       if (!startObj.isSource) return;
       const colorName = startObj.sourceColor;
@@ -161,16 +159,14 @@
 
       while (queue.length) {
         const current = queue.shift();
-        if (visited.has(current)) continue;
+        if (visited.has(current) || current.blocked) continue;
         visited.add(current);
 
-        // Apply color
         current.colored = true;
         current.color = colorName;
         const mat = current.mesh.material;
         mat.color.setHex(palette[colorName]);
 
-        // Special reactions (light for now)
         if (current.type === 'lantern' && colorName === 'yellow') {
           pointLight.intensity = 4;
           pointLight.position.copy(current.mesh.position).add(new THREE.Vector3(0, 0.3, 0));
@@ -178,17 +174,16 @@
           mat.emissiveIntensity = 1;
         }
 
-        // Spread to connected objects
         if (current.connections) {
-          current.connections.forEach(conn => {
-            const next = objects.find(o => o.id === conn);
+          current.connections.forEach(connId => {
+            const next = objects.find(o => o.id === connId);
             if (next && !visited.has(next) && !next.blocked) {
               queue.push(next);
             }
           });
         }
       }
-      setStatus('Цвет распространился: ' + colorName);
+      setStatus('Цвет распространился');
     }
 
     function createHouseScene() {
@@ -199,76 +194,106 @@
 
       // Ground
       const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(6, 48),
+        new THREE.CircleGeometry(6.5, 48),
         new THREE.MeshStandardMaterial({ color: 0x5a5a68, roughness: 0.9 })
       );
       ground.rotation.x = -Math.PI / 2;
       ground.receiveShadow = true;
       addObject(ground, { id: 'ground', type: 'ground' });
 
-      // House
+      // House walls
       const house = new THREE.Mesh(
-        new THREE.BoxGeometry(2.5, 1.8, 2.1),
+        new THREE.BoxGeometry(2.6, 1.8, 2.2),
         new THREE.MeshStandardMaterial({ color: 0x8a8a98, roughness: 0.7 })
       );
       house.position.set(0, 0.9, 0);
       house.castShadow = true;
       house.receiveShadow = true;
-      addObject(house, { id: 'house', type: 'house', connections: ['lantern', 'cat'] });
+      addObject(house, { id: 'house', type: 'house', connections: ['window', 'door'] });
 
       // Roof
       const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(2, 1.15, 4),
+        new THREE.ConeGeometry(2.1, 1.15, 4),
         new THREE.MeshStandardMaterial({ color: 0x7a5a5a })
       );
-      roof.position.set(0, 2.35, 0);
+      roof.position.set(0, 2.4, 0);
       roof.rotation.y = Math.PI / 4;
       roof.castShadow = true;
       addObject(roof, { id: 'roof', type: 'roof' });
 
-      // Lantern (SOURCE of yellow)
+      // Window (normal area)
+      const windowMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7, 0.6, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0x6a7a8a })
+      );
+      windowMesh.position.set(-0.6, 1.1, 1.11);
+      addObject(windowMesh, { id: 'window', type: 'window', connections: ['cat'] });
+
+      // Door (BLOCKING until opened)
+      const door = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 1, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xaa4444 })
+      );
+      door.position.set(0.5, 0.5, 1.11);
+      addObject(door, { id: 'door', type: 'door', blocked: true, connections: ['garden'] });
+
+      // Lantern (SOURCE yellow)
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.07, 0.07, 1.4, 8),
+        new THREE.CylinderGeometry(0.07, 0.07, 1.5, 8),
         new THREE.MeshStandardMaterial({ color: 0x666666 })
       );
-      post.position.set(1.6, 0.7, 1);
+      post.position.set(1.7, 0.75, 1.1);
       post.castShadow = true;
       addObject(post, { id: 'post', type: 'post', connections: ['lantern'] });
 
       const lanternMesh = new THREE.Mesh(
         new THREE.CylinderGeometry(0.22, 0.22, 0.5, 10),
-        new THREE.MeshStandardMaterial({ color: 0xaaaaaa, emissive: 0x332200, emissiveIntensity: 0.4, roughness: 0.3 })
+        new THREE.MeshStandardMaterial({ color: 0xcccccc, emissive: 0x443300, emissiveIntensity: 0.5 })
       );
-      lanternMesh.position.set(1.6, 1.55, 1);
+      lanternMesh.position.set(1.7, 1.6, 1.1);
       lanternMesh.castShadow = true;
       addObject(lanternMesh, { 
         id: 'lantern', 
         type: 'lantern', 
         isSource: true, 
         sourceColor: 'yellow',
-        connections: ['house', 'cat']
+        connections: ['house', 'post']
       });
 
-      // Cat
+      // Cat (behind window)
       const cat = new THREE.Mesh(
-        new THREE.SphereGeometry(0.3, 20, 16),
-        new THREE.MeshStandardMaterial({ color: 0x6a6a6a, roughness: 0.55 })
+        new THREE.SphereGeometry(0.28, 18, 14),
+        new THREE.MeshStandardMaterial({ color: 0x6a6a6a })
       );
-      cat.position.set(-1, 0.3, 1.4);
+      cat.position.set(-0.9, 0.28, 1.5);
       cat.castShadow = true;
-      addObject(cat, { id: 'cat', type: 'cat', connections: ['house'] });
+      addObject(cat, { id: 'cat', type: 'cat' });
 
-      // Flowers (connected to ground/house)
-      for (let i = 0; i < 3; i++) {
-        const flower = new THREE.Mesh(
-          new THREE.SphereGeometry(0.16, 12, 12),
-          new THREE.MeshStandardMaterial({ color: 0x707070 })
-        );
-        flower.position.set(0.3 + i * 0.4, 0.16, 1.7);
-        addObject(flower, { id: 'flower' + i, type: 'flower', connections: ['house'] });
-      }
+      // Garden area (behind door)
+      const garden = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.15, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0x5a6a5a })
+      );
+      garden.position.set(0.8, 0.08, 2.2);
+      garden.receiveShadow = true;
+      addObject(garden, { id: 'garden', type: 'garden', connections: ['flower1', 'flower2'] });
 
-      setStatus('Кликни по фонарю — источник жёлтого');
+      // Flowers
+      const f1 = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0x707070 })
+      );
+      f1.position.set(0.4, 0.15, 2.4);
+      addObject(f1, { id: 'flower1', type: 'flower' });
+
+      const f2 = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0x707070 })
+      );
+      f2.position.set(1.2, 0.15, 2.3);
+      addObject(f2, { id: 'flower2', type: 'flower' });
+
+      setStatus('Дверь закрыта (блокировка). Кликни по двери, чтобы открыть.');
     }
 
     function createBridgeScene() {
@@ -287,7 +312,6 @@
       rightBank.position.x = 2.8;
       addObject(rightBank, { id: 'right', type: 'bank' });
 
-      // River source of blue
       const river = new THREE.Mesh(
         new THREE.BoxGeometry(3, 0.2, 4.5),
         new THREE.MeshStandardMaterial({ color: 0x4a6a9a, roughness: 0.2, metalness: 0.15, emissive: 0x112244, emissiveIntensity: 0.3 })
@@ -302,14 +326,6 @@
         connections: ['left', 'right']
       });
 
-      const character = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.2, 0.5, 6, 10),
-        new THREE.MeshStandardMaterial({ color: 0x7a7a88 })
-      );
-      character.position.set(-2.4, 0.6, 0.3);
-      character.castShadow = true;
-      addObject(character, { id: 'char', type: 'character' });
-
       setStatus('Кликни по реке — источник синего');
     }
 
@@ -322,10 +338,21 @@
       const intersects = raycaster.intersectObjects(objects.map(o => o.mesh), false);
       if (intersects.length > 0) {
         const hit = objects.find(o => o.mesh === intersects[0].object);
-        if (hit && hit.isSource) {
+        if (!hit) return;
+
+        // Open door (unblock)
+        if (hit.type === 'door' && hit.blocked) {
+          hit.blocked = false;
+          hit.mesh.material.color.setHex(0x66aa66);
+          hit.mesh.position.x += 0.4;
+          setStatus('Дверь открыта. Теперь можно запускать цвет с фонаря.');
+          return;
+        }
+
+        if (hit.isSource) {
           propagate(hit);
-        } else if (hit) {
-          setStatus('Это не источник. Кликни по подсвеченному объекту.');
+        } else {
+          setStatus(hit.blocked ? 'Заблокировано' : 'Это не источник');
         }
       }
     }
