@@ -156,34 +156,42 @@
       const colorName = startObj.sourceColor;
       const queue = [startObj];
       const visited = new Set();
+      const reached = [];
 
       while (queue.length) {
         const current = queue.shift();
-        if (visited.has(current) || current.blocked) continue;
+        if (visited.has(current)) continue;
+        if (current.blocked) {
+          setStatus('Поток остановился: ' + (current.type || current.id) + ' заблокирован');
+          continue;
+        }
         visited.add(current);
+        reached.push(current.id || current.type);
 
         current.colored = true;
         current.color = colorName;
         const mat = current.mesh.material;
         mat.color.setHex(palette[colorName]);
+        mat.emissive.setHex(palette[colorName]);
+        mat.emissiveIntensity = 0.25;
 
         if (current.type === 'lantern' && colorName === 'yellow') {
-          pointLight.intensity = 4;
+          pointLight.intensity = 5;
           pointLight.position.copy(current.mesh.position).add(new THREE.Vector3(0, 0.3, 0));
-          mat.emissive.setHex(0xffaa33);
-          mat.emissiveIntensity = 1;
+          mat.emissive.setHex(0xffcc44);
+          mat.emissiveIntensity = 1.2;
         }
 
         if (current.connections) {
           current.connections.forEach(connId => {
             const next = objects.find(o => o.id === connId);
-            if (next && !visited.has(next) && !next.blocked) {
+            if (next && !visited.has(next)) {
               queue.push(next);
             }
           });
         }
       }
-      setStatus('Цвет распространился');
+      setStatus('Достигнуто: ' + reached.join(', '));
     }
 
     function createHouseScene() {
@@ -344,8 +352,10 @@
         if (hit.type === 'door' && hit.blocked) {
           hit.blocked = false;
           hit.mesh.material.color.setHex(0x66aa66);
-          hit.mesh.position.x += 0.4;
-          setStatus('Дверь открыта. Теперь можно запускать цвет с фонаря.');
+          hit.mesh.material.emissive.setHex(0x226622);
+          hit.mesh.material.emissiveIntensity = 0.3;
+          hit.mesh.position.x += 0.35;
+          setStatus('Дверь открыта. Теперь запусти цвет с фонаря.');
           return;
         }
 
