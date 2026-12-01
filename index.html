@@ -6,12 +6,12 @@
   <title>Оживи мир — 3D прототип</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { overflow: hidden; background: #0e0e12; font-family: system-ui, -apple-system, sans-serif; }
+    body { overflow: hidden; background: #1a1a22; font-family: system-ui, -apple-system, sans-serif; }
     #ui {
       position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 10px; z-index: 10; background: rgba(10,10,15,0.75);
+      display: flex; gap: 10px; z-index: 10; background: rgba(10,10,15,0.8);
       padding: 10px 14px; border-radius: 20px; backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.1);
     }
     button {
       padding: 12px 16px; border: none; border-radius: 14px; cursor: pointer;
@@ -22,12 +22,12 @@
     #blue { background: #4fc3f7; color: #1a1a1a; }
     #green { background: #81c784; color: #1a1a1a; }
     #red { background: #e57373; color: #fff; }
-    #reset { background: #444; color: #fff; }
+    #reset { background: #555; color: #fff; }
     #info {
       position: absolute; top: 14px; left: 14px; color: #eee;
-      background: rgba(10,10,15,0.7); padding: 12px 16px; border-radius: 14px;
-      font-size: 13.5px; max-width: 260px; z-index: 10; line-height: 1.4;
-      border: 1px solid rgba(255,255,255,0.06);
+      background: rgba(10,10,15,0.75); padding: 12px 16px; border-radius: 14px;
+      font-size: 13.5px; max-width: 280px; z-index: 10; line-height: 1.4;
+      border: 1px solid rgba(255,255,255,0.08);
     }
     #sceneSwitch {
       position: absolute; top: 14px; right: 14px; z-index: 10; display: flex; gap: 8px;
@@ -35,6 +35,11 @@
     #sceneSwitch button { background: #2a2a32; color: #fff; padding: 10px 14px; }
     #sceneSwitch button.active { background: #5c6bc0; }
     .hint { opacity: 0.75; font-size: 12px; margin-top: 4px; }
+    #status {
+      position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
+      color: #aaa; font-size: 12px; z-index: 10; background: rgba(0,0,0,0.4);
+      padding: 4px 10px; border-radius: 8px;
+    }
   </style>
 </head>
 <body>
@@ -54,16 +59,20 @@
     <button id="red">Красный</button>
     <button id="reset">Сброс</button>
   </div>
+  <div id="status">Загрузка...</div>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
   <script>
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x121218);
-    scene.fog = new THREE.Fog(0x121218, 10, 26);
+    const statusEl = document.getElementById('status');
+    function setStatus(msg) { statusEl.textContent = msg; }
 
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 3.8, 7.2);
+    // Scene
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x2a2a38);
+    scene.fog = new THREE.Fog(0x2a2a38, 12, 30);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 4.2, 8);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -71,35 +80,58 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.15;
     document.body.appendChild(renderer.domElement);
 
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.minDistance = 3;
-    controls.maxDistance = 14;
-    controls.maxPolarAngle = Math.PI / 2.05;
-    controls.target.set(0, 0.8, 0);
+    // Simple orbit-like controls without external file
+    let isDragging = false;
+    let prevMouse = { x: 0, y: 0 };
+    let spherical = new THREE.Spherical(8, Math.PI / 3.2, 0);
+    const target = new THREE.Vector3(0, 0.9, 0);
 
-    // Lights
-    const ambient = new THREE.AmbientLight(0x6a6a80, 0.35);
+    function updateCamera() {
+      camera.position.setFromSpherical(spherical).add(target);
+      camera.lookAt(target);
+    }
+    updateCamera();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button === 0) { isDragging = true; prevMouse.x = e.clientX; prevMouse.y = e.clientY; }
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevMouse.x;
+      const dy = e.clientY - prevMouse.y;
+      spherical.theta -= dx * 0.005;
+      spherical.phi = Math.max(0.3, Math.min(Math.PI / 2.1, spherical.phi + dy * 0.005));
+      prevMouse.x = e.clientX;
+      prevMouse.y = e.clientY;
+      updateCamera();
+    });
+    renderer.domElement.addEventListener('wheel', (e) => {
+      spherical.radius = Math.max(3, Math.min(16, spherical.radius + e.deltaY * 0.01));
+      updateCamera();
+    }, { passive: true });
+
+    // Lights — brighter so gray models are visible
+    const ambient = new THREE.AmbientLight(0xa0a0c0, 0.7);
     scene.add(ambient);
 
-    const hemi = new THREE.HemisphereLight(0xb0c4de, 0x3a3a48, 0.4);
+    const hemi = new THREE.HemisphereLight(0xd0e0f0, 0x5a5a6a, 0.55);
     scene.add(hemi);
 
-    const dirLight = new THREE.DirectionalLight(0xfff5e0, 0.65);
-    dirLight.position.set(4, 8, 5);
+    const dirLight = new THREE.DirectionalLight(0xfff8e8, 0.9);
+    dirLight.position.set(5, 10, 6);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
     dirLight.shadow.camera.near = 1;
-    dirLight.shadow.camera.far = 20;
-    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.camera.far = 25;
+    dirLight.shadow.bias = -0.001;
     scene.add(dirLight);
 
-    const pointLight = new THREE.PointLight(0xffeeaa, 0, 8, 1.5);
-    pointLight.position.set(0, 2.2, 0);
+    const pointLight = new THREE.PointLight(0xffeeaa, 0, 10, 1.2);
+    pointLight.position.set(0, 2.5, 0);
     scene.add(pointLight);
 
     let currentColor = 'yellow';
@@ -116,7 +148,7 @@
 
     function addObject(mesh, meta) {
       scene.add(mesh);
-      objects.push({ mesh, ...meta });
+      objects.push({ mesh, ...meta, originalColor: mesh.material.color.getHex() });
       return mesh;
     }
 
@@ -125,85 +157,86 @@
       currentScene = 'house';
       document.getElementById('scene1').classList.add('active');
       document.getElementById('scene2').classList.remove('active');
+      setStatus('Сцена: Дом');
 
       // Ground
       const ground = new THREE.Mesh(
-        new THREE.CircleGeometry(5.5, 48),
-        new THREE.MeshStandardMaterial({ color: 0x3a3a42, roughness: 0.95 })
+        new THREE.CircleGeometry(6, 48),
+        new THREE.MeshStandardMaterial({ color: 0x5a5a68, roughness: 0.9 })
       );
       ground.rotation.x = -Math.PI / 2;
       ground.receiveShadow = true;
       addObject(ground, { type: 'ground' });
 
-      // House walls
+      // House
       const house = new THREE.Mesh(
-        new THREE.BoxGeometry(2.4, 1.7, 2),
-        new THREE.MeshStandardMaterial({ color: 0x5a5a62, roughness: 0.75 })
+        new THREE.BoxGeometry(2.5, 1.8, 2.1),
+        new THREE.MeshStandardMaterial({ color: 0x8a8a98, roughness: 0.7 })
       );
-      house.position.set(0, 0.85, 0);
+      house.position.set(0, 0.9, 0);
       house.castShadow = true;
       house.receiveShadow = true;
       addObject(house, { type: 'house', colorable: true });
 
       // Roof
       const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(1.9, 1.1, 4),
-        new THREE.MeshStandardMaterial({ color: 0x4a3a3a, roughness: 0.8 })
+        new THREE.ConeGeometry(2, 1.15, 4),
+        new THREE.MeshStandardMaterial({ color: 0x7a5a5a, roughness: 0.75 })
       );
-      roof.position.set(0, 2.2, 0);
+      roof.position.set(0, 2.35, 0);
       roof.rotation.y = Math.PI / 4;
       roof.castShadow = true;
       addObject(roof, { type: 'roof' });
 
       // Door
       const door = new THREE.Mesh(
-        new THREE.BoxGeometry(0.5, 0.9, 0.05),
-        new THREE.MeshStandardMaterial({ color: 0x3a2a22 })
+        new THREE.BoxGeometry(0.55, 0.95, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x5a3a2a })
       );
-      door.position.set(0, 0.45, 1.01);
+      door.position.set(0, 0.48, 1.06);
       addObject(door, { type: 'door' });
 
-      // Lantern post + lantern
+      // Lantern post
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.06, 0.06, 1.3, 8),
-        new THREE.MeshStandardMaterial({ color: 0x444444 })
+        new THREE.CylinderGeometry(0.07, 0.07, 1.4, 8),
+        new THREE.MeshStandardMaterial({ color: 0x666666 })
       );
-      post.position.set(1.5, 0.65, 0.9);
+      post.position.set(1.6, 0.7, 1);
       post.castShadow = true;
       addObject(post, { type: 'post' });
 
       const lantern = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.18, 0.4, 8),
-        new THREE.MeshStandardMaterial({ color: 0x666666, emissive: 0x000000, roughness: 0.4 })
+        new THREE.CylinderGeometry(0.2, 0.2, 0.45, 10),
+        new THREE.MeshStandardMaterial({ color: 0x888888, emissive: 0x000000, roughness: 0.35 })
       );
-      lantern.position.set(1.5, 1.45, 0.9);
+      lantern.position.set(1.6, 1.55, 1);
       lantern.castShadow = true;
       addObject(lantern, { type: 'lantern', colorable: true, light: true });
 
       // Cat
       const cat = new THREE.Mesh(
-        new THREE.SphereGeometry(0.28, 20, 16),
-        new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.6 })
+        new THREE.SphereGeometry(0.3, 20, 16),
+        new THREE.MeshStandardMaterial({ color: 0x6a6a6a, roughness: 0.55 })
       );
-      cat.position.set(-0.9, 0.28, 1.3);
+      cat.position.set(-1, 0.3, 1.4);
       cat.castShadow = true;
       addObject(cat, { type: 'cat', colorable: true });
 
-      // Ears
-      const earL = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.18, 6), cat.material);
-      earL.position.set(-1.05, 0.52, 1.25);
+      const earMat = cat.material;
+      const earL = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 6), earMat);
+      earL.position.set(-1.15, 0.55, 1.35);
       addObject(earL, { type: 'cat-ear' });
       const earR = earL.clone();
-      earR.position.x = -0.75;
+      earR.position.x = -0.85;
       addObject(earR, { type: 'cat-ear' });
 
       // Flowers
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         const flower = new THREE.Mesh(
-          new THREE.SphereGeometry(0.15, 12, 12),
-          new THREE.MeshStandardMaterial({ color: 0x555555 })
+          new THREE.SphereGeometry(0.16, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0x707070 })
         );
-        flower.position.set(0.3 + i * 0.35, 0.15, 1.5);
+        flower.position.set(0.2 + i * 0.32, 0.16, 1.65);
         addObject(flower, { type: 'flower', colorable: true });
       }
     }
@@ -213,53 +246,47 @@
       currentScene = 'bridge';
       document.getElementById('scene2').classList.add('active');
       document.getElementById('scene1').classList.remove('active');
+      setStatus('Сцена: Мост');
 
-      // Left bank
-      const leftBank = new THREE.Mesh(
-        new THREE.BoxGeometry(3.8, 0.35, 3.2),
-        new THREE.MeshStandardMaterial({ color: 0x3a3a42, roughness: 0.9 })
-      );
-      leftBank.position.set(-2.6, 0.17, 0);
+      const bankMat = new THREE.MeshStandardMaterial({ color: 0x5a5a68, roughness: 0.85 });
+      const leftBank = new THREE.Mesh(new THREE.BoxGeometry(4, 0.4, 3.4), bankMat);
+      leftBank.position.set(-2.8, 0.2, 0);
       leftBank.receiveShadow = true;
       addObject(leftBank, { type: 'bank' });
 
-      // Right bank
       const rightBank = leftBank.clone();
-      rightBank.position.x = 2.6;
+      rightBank.position.x = 2.8;
       addObject(rightBank, { type: 'bank' });
 
-      // River
       const river = new THREE.Mesh(
-        new THREE.BoxGeometry(2.8, 0.18, 4.2),
-        new THREE.MeshStandardMaterial({ color: 0x2a2a4a, roughness: 0.15, metalness: 0.15 })
+        new THREE.BoxGeometry(3, 0.2, 4.5),
+        new THREE.MeshStandardMaterial({ color: 0x3a4a6a, roughness: 0.2, metalness: 0.2 })
       );
-      river.position.set(0, 0.09, 0);
+      river.position.set(0, 0.1, 0);
       river.receiveShadow = true;
       addObject(river, { type: 'river', colorable: true, freezable: true });
 
-      // Character
       const character = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.18, 0.45, 6, 10),
-        new THREE.MeshStandardMaterial({ color: 0x555560, roughness: 0.5 })
+        new THREE.CapsuleGeometry(0.2, 0.5, 6, 10),
+        new THREE.MeshStandardMaterial({ color: 0x7a7a88, roughness: 0.5 })
       );
-      character.position.set(-2.3, 0.55, 0.2);
+      character.position.set(-2.4, 0.6, 0.3);
       character.castShadow = true;
       addObject(character, { type: 'character', colorable: true });
 
-      // Small tree on right
       const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.12, 0.8, 8),
-        new THREE.MeshStandardMaterial({ color: 0x4a3a2a })
+        new THREE.CylinderGeometry(0.09, 0.13, 0.9, 8),
+        new THREE.MeshStandardMaterial({ color: 0x6a4a32 })
       );
-      trunk.position.set(2.2, 0.55, -0.6);
+      trunk.position.set(2.3, 0.65, -0.7);
       trunk.castShadow = true;
       addObject(trunk, { type: 'trunk' });
 
       const leaves = new THREE.Mesh(
-        new THREE.SphereGeometry(0.45, 12, 12),
-        new THREE.MeshStandardMaterial({ color: 0x3a4a3a })
+        new THREE.SphereGeometry(0.5, 14, 14),
+        new THREE.MeshStandardMaterial({ color: 0x5a6a5a })
       );
-      leaves.position.set(2.2, 1.15, -0.6);
+      leaves.position.set(2.3, 1.3, -0.7);
       leaves.castShadow = true;
       addObject(leaves, { type: 'leaves', colorable: true });
     }
@@ -277,28 +304,31 @@
       mat.color.setHex(palette[colorName] || 0x888888);
 
       if (obj.light && colorName === 'yellow') {
-        pointLight.intensity = 3.2;
+        pointLight.intensity = 4;
         pointLight.color.setHex(0xfff0c0);
-        pointLight.position.copy(obj.mesh.position).add(new THREE.Vector3(0, 0.2, 0));
+        pointLight.position.copy(obj.mesh.position).add(new THREE.Vector3(0, 0.3, 0));
         mat.emissive.setHex(0xffaa33);
-        mat.emissiveIntensity = 0.8;
+        mat.emissiveIntensity = 1;
+        setStatus('Фонарь зажёгся!');
       }
 
       if (obj.freezable && colorName === 'blue') {
-        mat.color.setHex(0xc8e8f8);
+        mat.color.setHex(0xd0eefc);
         mat.roughness = 0.05;
-        mat.metalness = 0.4;
-        mat.emissive.setHex(0x88c8ee);
-        mat.emissiveIntensity = 0.25;
+        mat.metalness = 0.5;
+        mat.emissive.setHex(0x99d4ee);
+        mat.emissiveIntensity = 0.4;
+        setStatus('Река замёрзла — можно пройти!');
       }
 
       if (obj.type === 'cat' && colorName === 'yellow') {
         mat.color.setHex(0xffcc80);
+        setStatus('Кот проснулся');
       }
       if (obj.type === 'flower' && colorName === 'green') {
         mat.color.setHex(0x66bb6a);
-        mat.emissive.setHex(0x336633);
-        mat.emissiveIntensity = 0.2;
+        mat.emissive.setHex(0x44aa44);
+        mat.emissiveIntensity = 0.3;
       }
       if (obj.type === 'leaves' && colorName === 'green') {
         mat.color.setHex(0x4caf50);
@@ -309,6 +339,8 @@
     }
 
     function onPointerDown(event) {
+      // Ignore if dragging camera
+      if (isDragging) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -321,10 +353,10 @@
     }
 
     // UI
-    document.getElementById('yellow').onclick = () => currentColor = 'yellow';
-    document.getElementById('blue').onclick = () => currentColor = 'blue';
-    document.getElementById('green').onclick = () => currentColor = 'green';
-    document.getElementById('red').onclick = () => currentColor = 'red';
+    document.getElementById('yellow').onclick = () => { currentColor = 'yellow'; setStatus('Выбран жёлтый'); };
+    document.getElementById('blue').onclick = () => { currentColor = 'blue'; setStatus('Выбран синий'); };
+    document.getElementById('green').onclick = () => { currentColor = 'green'; setStatus('Выбран зелёный'); };
+    document.getElementById('red').onclick = () => { currentColor = 'red'; setStatus('Выбран красный'); };
     document.getElementById('reset').onclick = () => {
       if (currentScene === 'house') createHouseScene();
       else createBridgeScene();
@@ -336,12 +368,12 @@
 
     function animate() {
       requestAnimationFrame(animate);
-      controls.update();
       renderer.render(scene, camera);
     }
 
     createHouseScene();
     animate();
+    setStatus('Готово · кликай по объектам');
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
