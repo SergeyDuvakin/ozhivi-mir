@@ -187,7 +187,7 @@
       }
     }
 
-    function propagateFrom(source) {
+    async function propagateFrom(source) {
       if (!source.isSource) return;
       const colorName = source.sourceColor;
       const queue = [source];
@@ -198,7 +198,6 @@
         const cur = queue.shift();
         if (visited.has(cur)) continue;
 
-        // Stop at blocked objects (don't color them, don't go further)
         if (cur.blocked) {
           setStatus('Поток остановился на: ' + cur.id + ' (заблокировано)');
           continue;
@@ -206,14 +205,14 @@
 
         visited.add(cur);
         reached.push(cur.id);
+
+        // Плавное применение цвета
         applyColorTo(cur, colorName);
 
-        if (cur.type === 'lantern') {
-          pointLight.intensity = 6;
-          pointLight.position.copy(cur.mesh.position).add(new THREE.Vector3(0, 0.4, 0));
-          cur.mesh.material.emissive.setHex(0xffcc55);
-          cur.mesh.material.emissiveIntensity = 1.4;
-        }
+        // Небольшая пауза для ощущения распространения
+        await new Promise(r => setTimeout(r, 280));
+
+        setStatus('Идёт цвет... ' + reached.join(' → '));
 
         (cur.connections || []).forEach(id => {
           const next = objects.find(o => o.id === id);
@@ -221,7 +220,10 @@
         });
       }
 
-      setStatus('Жёлтый дошёл до: ' + reached.join(' → ') + (reached.includes('cat') ? ' · кот проснулся' : '') + (reached.some(id => id.startsWith('flower')) ? ' · цветы раскрылись' : ''));
+      setStatus('Готово: ' + reached.join(' → ') + 
+        (reached.includes('cat') ? ' · кот проснулся' : '') + 
+        (reached.some(id => id.startsWith('flower')) ? ' · цветы раскрылись' : '') +
+        (reached.includes('river') ? ' · река замёрзла' : ''));
     }
 
     function createHouseScene() {
@@ -372,7 +374,7 @@
       }
 
       if (hit.isSource) {
-        propagateFrom(hit);
+        propagateFrom(hit); // async, не блокирует
         return;
       }
 
