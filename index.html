@@ -209,8 +209,8 @@
         // Плавное применение цвета
         applyColorTo(cur, colorName);
 
-        // Небольшая пауза для ощущения распространения
-        await new Promise(r => setTimeout(r, 280));
+        // Пауза, чтобы глаз успел увидеть распространение
+        await new Promise(r => setTimeout(r, 650));
 
         setStatus('Идёт цвет... ' + reached.join(' → '));
 
