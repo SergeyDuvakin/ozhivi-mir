@@ -203,43 +203,57 @@
       }
     }
 
-    async function propagateFrom(source) {
+    let activeWave = null;
+
+    function startColorWave(source) {
       if (!source.isSource) return;
       const colorName = source.sourceColor;
+      const origin = source.mesh.position.clone();
+
+      // Collect reachable objects via graph
+      const reachable = [];
       const queue = [source];
       const visited = new Set();
-      const reached = [];
-
       while (queue.length) {
         const cur = queue.shift();
-        if (visited.has(cur)) continue;
-
-        if (cur.blocked) {
-          setStatus('Поток остановился на: ' + cur.id + ' (заблокировано)');
-          continue;
-        }
-
+        if (visited.has(cur) || cur.blocked) continue;
         visited.add(cur);
-        reached.push(cur.id);
-
-        // Плавное применение цвета
-        applyColorTo(cur, colorName);
-
-        // Пауза, чтобы глаз успел увидеть распространение
-        await new Promise(r => setTimeout(r, 650));
-
-        setStatus('Идёт цвет... ' + reached.join(' → '));
-
+        reachable.push(cur);
         (cur.connections || []).forEach(id => {
           const next = objects.find(o => o.id === id);
           if (next && !visited.has(next)) queue.push(next);
         });
       }
 
-      setStatus('Готово: ' + reached.join(' → ') + 
-        (reached.includes('cat') ? ' · кот проснулся' : '') + 
-        (reached.some(id => id.startsWith('flower')) ? ' · цветы раскрылись' : '') +
-        (reached.includes('river') ? ' · река замёрзла' : ''));
+      activeWave = {
+        origin,
+        colorName,
+        reachable,
+        radius: 0,
+        maxRadius: 8,
+        speed: 1.8, // units per second
+        colored: new Set()
+      };
+      setStatus('Цвет распространяется...');
+    }
+
+    function updateWave(dt) {
+      if (!activeWave) return;
+      activeWave.radius += activeWave.speed * dt;
+
+      activeWave.reachable.forEach(obj => {
+        if (activeWave.colored.has(obj)) return;
+        const dist = obj.mesh.position.distanceTo(activeWave.origin);
+        if (dist <= activeWave.radius) {
+          applyColorTo(obj, activeWave.colorName);
+          activeWave.colored.add(obj);
+        }
+      });
+
+      if (activeWave.radius > activeWave.maxRadius) {
+        setStatus('Распространение завершено');
+        activeWave = null;
+      }
     }
 
     function createHouseScene() {
@@ -390,7 +404,7 @@
       }
 
       if (hit.isSource) {
-        propagateFrom(hit); // async, не блокирует
+        startColorWave(hit);
         return;
       }
 
@@ -405,8 +419,13 @@
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
 
+    let lastTime = performance.now();
     function animate() {
       requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      updateWave(dt);
       renderer.render(scene, camera);
     }
 
