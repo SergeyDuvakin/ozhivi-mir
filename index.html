@@ -164,7 +164,7 @@
 
         // Stop at blocked objects (don't color them, don't go further)
         if (cur.blocked) {
-          setStatus('Остановлено блокировкой: ' + cur.id);
+          setStatus('Поток остановился на: ' + cur.id + ' (заблокировано)');
           continue;
         }
 
@@ -324,15 +324,14 @@
       const hit = objects.find(o => o.mesh === hits[0].object);
       if (!hit) return;
 
-      // Open door
+      // Open door — just unblock, don't move it
       if (hit.id === 'door' && hit.blocked) {
         hit.blocked = false;
         hit.open = true;
         hit.mesh.material.color.setHex(0x55aa55);
         hit.mesh.material.emissive.setHex(0x226622);
-        hit.mesh.material.emissiveIntensity = 0.4;
-        hit.mesh.position.x += 0.45;
-        setStatus('Дверь открыта. Теперь кликни по фонарю.');
+        hit.mesh.material.emissiveIntensity = 0.5;
+        setStatus('Дверь открыта (зелёная). Теперь кликни по фонарю — цвет пойдёт дальше.');
         return;
       }
 
