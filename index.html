@@ -203,7 +203,41 @@
       }
     }
 
-    let activeWave = null;
+    let levelComplete = false;
+
+    function checkGoal() {
+      if (levelComplete) return;
+      if (currentScene === 'house') {
+        const door = objects.find(o => o.id === 'door');
+        const cat = objects.find(o => o.id === 'cat');
+        const flowers = objects.filter(o => o.type === 'flower');
+        if (door && !door.blocked && cat && cat.colored && flowers.every(f => f.colored)) {
+          levelComplete = true;
+          setStatus('Уровень пройден! Мир ожил.');
+          playFinalAnimation();
+        }
+      }
+      if (currentScene === 'bridge') {
+        const river = objects.find(o => o.id === 'river');
+        if (river && river.colored) {
+          levelComplete = true;
+          setStatus('Уровень пройден! Мост готов.');
+          playFinalAnimation();
+        }
+      }
+    }
+
+    function playFinalAnimation() {
+      // Простая финальная анимация: лёгкое увеличение света и пульсация
+      const start = performance.now();
+      function pulse() {
+        const t = (performance.now() - start) / 1000;
+        pointLight.intensity = 6 + Math.sin(t * 3) * 2;
+        if (t < 4) requestAnimationFrame(pulse);
+        else pointLight.intensity = 6;
+      }
+      pulse();
+    }
 
     function startColorWave(source) {
       if (!source.isSource) return;
@@ -258,6 +292,7 @@
 
     function createHouseScene() {
       clearScene();
+      levelComplete = false;
       currentScene = 'house';
       document.getElementById('scene1').classList.add('active');
       document.getElementById('scene2').classList.remove('active');
