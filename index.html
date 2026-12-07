@@ -148,7 +148,43 @@
       const mat = obj.mesh.material;
       mat.color.setHex(palette[colorName]);
       mat.emissive.setHex(palette[colorName]);
-      mat.emissiveIntensity = 0.35;
+      mat.emissiveIntensity = 0.4;
+
+      // === Реакции по ТЗ (Шаг 2) ===
+      if (obj.type === 'lantern' && colorName === 'yellow') {
+        pointLight.intensity = 8;
+        pointLight.position.copy(obj.mesh.position).add(new THREE.Vector3(0, 0.5, 0));
+        mat.emissive.setHex(0xffee66);
+        mat.emissiveIntensity = 1.8;
+      }
+
+      if (obj.type === 'cat' && colorName === 'yellow') {
+        mat.color.setHex(0xffcc80);
+        mat.emissive.setHex(0xffaa44);
+        mat.emissiveIntensity = 0.7;
+        obj.mesh.scale.set(1.15, 1.15, 1.15); // «проснулся»
+      }
+
+      if (obj.type === 'flower' && (colorName === 'yellow' || colorName === 'green')) {
+        mat.color.setHex(colorName === 'green' ? 0x66bb6a : 0xffee88);
+        mat.emissive.setHex(0x44aa44);
+        mat.emissiveIntensity = 0.6;
+        obj.mesh.scale.set(1.4, 1.4, 1.4); // раскрылся
+      }
+
+      if (obj.type === 'river' && colorName === 'blue') {
+        mat.color.setHex(0xd0eefc);
+        mat.roughness = 0.05;
+        mat.metalness = 0.6;
+        mat.emissive.setHex(0x99d4ee);
+        mat.emissiveIntensity = 0.6;
+      }
+
+      if (obj.type === 'garden' && colorName === 'green') {
+        mat.color.setHex(0x4caf50);
+        mat.emissive.setHex(0x2e7d32);
+        mat.emissiveIntensity = 0.3;
+      }
     }
 
     function propagateFrom(source) {
@@ -185,7 +221,7 @@
         });
       }
 
-      setStatus('Жёлтый дошёл до: ' + reached.join(' → '));
+      setStatus('Жёлтый дошёл до: ' + reached.join(' → ') + (reached.includes('cat') ? ' · кот проснулся' : '') + (reached.some(id => id.startsWith('flower')) ? ' · цветы раскрылись' : ''));
     }
 
     function createHouseScene() {
@@ -211,7 +247,7 @@
       house.position.set(0, 0.95, 0);
       house.castShadow = true;
       house.receiveShadow = true;
-      addObject(house, { id: 'house', type: 'house', connections: ['door'] });
+      addObject(house, { id: 'house', type: 'house', connections: ['door', 'cat'] });
 
       // Roof
       const roof = new THREE.Mesh(
