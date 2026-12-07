@@ -146,11 +146,27 @@
       obj.colored = true;
       obj.color = colorName;
       const mat = obj.mesh.material;
-      mat.color.setHex(palette[colorName]);
-      mat.emissive.setHex(palette[colorName]);
-      mat.emissiveIntensity = 0.4;
+      const targetColor = new THREE.Color(palette[colorName]);
+      const startColor = mat.color.clone();
+      const startEmissive = mat.emissive.clone();
+      const targetEmissive = new THREE.Color(palette[colorName]);
 
-      // === Реакции по ТЗ (Шаг 2) ===
+      const duration = 500; // ms
+      const startTime = performance.now();
+
+      function animateColor() {
+        const t = Math.min(1, (performance.now() - startTime) / duration);
+        const ease = t * t * (3 - 2 * t); // smoothstep
+
+        mat.color.copy(startColor).lerp(targetColor, ease);
+        mat.emissive.copy(startEmissive).lerp(targetEmissive, ease);
+        mat.emissiveIntensity = 0.2 + ease * 0.5;
+
+        if (t < 1) requestAnimationFrame(animateColor);
+      }
+      animateColor();
+
+      // Реакции
       if (obj.type === 'lantern' && colorName === 'yellow') {
         pointLight.intensity = 8;
         pointLight.position.copy(obj.mesh.position).add(new THREE.Vector3(0, 0.5, 0));
@@ -162,14 +178,14 @@
         mat.color.setHex(0xffcc80);
         mat.emissive.setHex(0xffaa44);
         mat.emissiveIntensity = 0.7;
-        obj.mesh.scale.set(1.15, 1.15, 1.15); // «проснулся»
+        obj.mesh.scale.set(1.15, 1.15, 1.15);
       }
 
       if (obj.type === 'flower' && (colorName === 'yellow' || colorName === 'green')) {
         mat.color.setHex(colorName === 'green' ? 0x66bb6a : 0xffee88);
         mat.emissive.setHex(0x44aa44);
         mat.emissiveIntensity = 0.6;
-        obj.mesh.scale.set(1.4, 1.4, 1.4); // раскрылся
+        obj.mesh.scale.set(1.4, 1.4, 1.4);
       }
 
       if (obj.type === 'river' && colorName === 'blue') {
